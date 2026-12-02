@@ -5,6 +5,7 @@ import os
 from collections import defaultdict
 from pathlib import Path
 from typing import Dict, List, Optional
+from urllib.parse import unquote
 
 from skillsaw.rule import AutofixConfidence, AutofixResult, Rule, RuleViolation, Severity
 from skillsaw.context import RepositoryContext
@@ -61,11 +62,12 @@ class ContentBrokenInternalReferenceRule(Rule):
                 if not target or target.startswith(("http://", "https://", "#", "mailto:")):
                     continue
                 # Strip anchor from path (e.g., "file.md#section")
-                target_path = target.split("#")[0]
+                target_path = target.split("#", 1)[0]
                 if not target_path:
                     continue
+                local_path = unquote(target_path)
                 # Resolve relative to the file containing the link
-                resolved = (cf.path.parent / target_path).resolve()
+                resolved = (cf.path.parent / local_path).resolve()
                 # Ensure the resolved path is within the repo root
                 try:
                     resolved.relative_to(root)
@@ -79,7 +81,7 @@ class ContentBrokenInternalReferenceRule(Rule):
                     )
                     continue
                 if not resolved.exists():
-                    suggestion = self._find_similar(root, cf.path.parent, target_path)
+                    suggestion = self._find_similar(root, cf.path.parent, local_path)
                     msg = f"Broken internal link: [{link.text}]({target}) — target does not exist"
                     if suggestion:
                         msg += f" (did you mean '{suggestion}'?)"
